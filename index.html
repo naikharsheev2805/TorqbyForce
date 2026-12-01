@@ -7631,6 +7631,7 @@ function fcEqHtml(eq){
 function fcardEl(f, chapter){
   const d = el('<div class="fcard" role="button" tabindex="0" aria-label="Open formula"><div class="fcard-eq">'+fcEqHtml(f.eq)+'</div><div class="fcard-use">'+fcUse(f.use)+'</div><div class="fcard-ch">'+esc(chapter)+'</div>'+(f.oos?'<div class="oos-tag">Not in JEE Main syllabus</div>':'')+'</div>');
   d.onclick = (e)=>{ e.stopPropagation(); openFcard(d, f, chapter); };
+  if(String(f.eq||'').length > 60) d.classList.add('fcard-wide');
   setTimeout(()=>fitEq(d.querySelector('.fcard-eq')), 60);
   return d;
 }
@@ -8270,7 +8271,8 @@ function notesView(){
     const card = el('<div class="card"><div class="eyebrow">'+(i+1)+'. '+esc(k.title)+'</div>'+(k.oos?'<span class="oos-tag">Not in JEE Main syllabus</span>':'')+'</div>');
     card.appendChild(el('<div class="nt-analogy">'+esc(k.analogy)+'</div>'));
     k.body.forEach(p=>card.appendChild(el('<p class="nt-p">'+esc(p)+'</p>')));
-    if(k.example) card.appendChild(el('<div class="nt-ex"><b>Worked example.</b> '+esc(k.example.q)+'<br><b>Solution.</b> '+esc(k.example.a)+'</div>'));
+    if(k.examples && k.examples.length) k.examples.forEach(x=>card.appendChild(renderExample(x)));
+    else if(k.example) card.appendChild(el('<div class="nt-ex"><b>Worked example.</b> '+esc(k.example.q)+'<br><b>Solution.</b> '+esc(k.example.a)+'</div>'));
     const eb = el('<div class="explain-box"><div class="field">Explain it back, in one sentence</div></div>');
     const et = el('<textarea rows="1" placeholder="Say the idea in your own words, as if to a friend."></textarea>');
     const key = c+'|'+k.title;
@@ -8438,6 +8440,1741 @@ function pyqAnalyticsEl(s, c){
   wrap.appendChild(grid);
   return wrap;
 }
+// Subtopic groups: built from the syllabus map. Each group lists the syllabus subtopics it holds (matched ignoring case and punctuation). Anything unmatched goes to "Other".
+const TOPIC_GROUPS = {
+ "Units and Measurements": [
+  {
+   "name": "Units and dimensions",
+   "topics": [
+    "unitsofmeasurements",
+    "systemofunits",
+    "siunits",
+    "fundamentalandderivedunits"
+   ]
+  },
+  {
+   "name": "Measurement and errors",
+   "topics": [
+    "leastcount",
+    "significantfigures",
+    "errorsinmeasurements"
+   ]
+  },
+  {
+   "name": "Dimensional analysis",
+   "topics": [
+    "dimensionsofphysicalquantities",
+    "dimensionalanalysisanditsapplications"
+   ]
+  }
+ ],
+ "Kinematics": [
+  {
+   "name": "Basics of motion",
+   "topics": [
+    "frameofreference",
+    "motioninastraightline",
+    "speedandvelocity",
+    "uniformandnonuniformmotion",
+    "averagespeedandinstantaneousvelocity"
+   ]
+  },
+  {
+   "name": "Uniformly accelerated motion",
+   "topics": [
+    "uniformlyacceleratedmotion"
+   ]
+  },
+  {
+   "name": "Graphs",
+   "topics": [
+    "velocitytimegraph",
+    "positiontimegraph"
+   ]
+  },
+  {
+   "name": "Equations of motion",
+   "topics": [
+    "relationsforuniformlyacceleratedmotion"
+   ]
+  },
+  {
+   "name": "Relative velocity",
+   "topics": [
+    "relativevelocity"
+   ]
+  },
+  {
+   "name": "Projectiles and circular motion",
+   "topics": [
+    "motioninaplane",
+    "projectilemotion",
+    "uniformcircularmotion"
+   ]
+  }
+ ],
+ "Laws of Motion": [
+  {
+   "name": "Newton's laws",
+   "topics": [
+    "forceandinertia",
+    "newtonsfirstlawofmotion",
+    "momentum",
+    "newtonssecondlawofmotion",
+    "impulse",
+    "newtonsthirdlawofmotion"
+   ]
+  },
+  {
+   "name": "Momentum and equilibrium",
+   "topics": [
+    "lawofconservationoflinearmomentumanditsapplications",
+    "equilibriumofconcurrentforces"
+   ]
+  },
+  {
+   "name": "Friction",
+   "topics": [
+    "staticfriction",
+    "kineticfriction",
+    "lawsoffriction",
+    "rollingfriction"
+   ]
+  },
+  {
+   "name": "Circular motion dynamics",
+   "topics": [
+    "dynamicsofuniformcircularmotion",
+    "centripetalforceanditsapplications"
+   ]
+  },
+  {
+   "name": "Vehicles on circular roads",
+   "topics": [
+    "vehicleonalevelcircularroad",
+    "vehicleonabankedroad"
+   ]
+  }
+ ],
+ "Work, Energy and Power": [
+  {
+   "name": "Work",
+   "topics": [
+    "workdonebyaconstantforce",
+    "workdonebyavariableforce"
+   ]
+  },
+  {
+   "name": "Energy",
+   "topics": [
+    "kineticenergy",
+    "potentialenergy",
+    "workenergytheorem"
+   ]
+  },
+  {
+   "name": "Power and springs",
+   "topics": [
+    "power",
+    "potentialenergyofaspring"
+   ]
+  },
+  {
+   "name": "Conservation of energy",
+   "topics": [
+    "conservationofmechanicalenergy",
+    "conservativeandnonconservativeforces"
+   ]
+  },
+  {
+   "name": "Circles and collisions",
+   "topics": [
+    "motioninaverticalcircle",
+    "elasticcollisionsinoneandtwodimensions",
+    "inelasticcollisionsinoneandtwodimensions"
+   ]
+  }
+ ],
+ "Rotational Motion": [
+  {
+   "name": "Centre of mass",
+   "topics": [
+    "centreofmassofatwoparticlesystem",
+    "centreofmassofarigidbody"
+   ]
+  },
+  {
+   "name": "Rotational basics and angular momentum",
+   "topics": [
+    "basicconceptsofrotationalmotion",
+    "momentofaforce",
+    "torque",
+    "angularmomentum",
+    "conservationofangularmomentumanditsapplications"
+   ]
+  },
+  {
+   "name": "Moment of inertia",
+   "topics": [
+    "momentofinertia",
+    "radiusofgyration",
+    "momentofinertiaofsimplegeometricalobjects",
+    "parallelandperpendicularaxestheoremsandtheirapplications"
+   ]
+  },
+  {
+   "name": "Equilibrium and rotation",
+   "topics": [
+    "equilibriumofrigidbodies",
+    "rigidbodyrotationandequationsofrotationalmotion",
+    "comparisonoflinearandrotationalmotions"
+   ]
+  }
+ ],
+ "Gravitation": [
+  {
+   "name": "Law and g",
+   "topics": [
+    "universallawofgravitation",
+    "accelerationduetogravityanditsvariationwithaltitudeanddepth"
+   ]
+  },
+  {
+   "name": "Potential and Kepler",
+   "topics": [
+    "keplerslawsofplanetarymotion",
+    "gravitationalpotentialenergy",
+    "gravitationalpotential"
+   ]
+  },
+  {
+   "name": "Escape, orbits and satellites",
+   "topics": [
+    "escapevelocity",
+    "motionofasatellite",
+    "orbitalvelocity",
+    "timeperiodandenergyofasatellite"
+   ]
+  }
+ ],
+ "Properties of Solids and Liquids": [
+  {
+   "name": "Elasticity",
+   "topics": [
+    "elasticbehaviour",
+    "stressstrainrelationship",
+    "hookeslaw",
+    "youngsmodulus",
+    "bulkmodulus",
+    "modulusofrigidity"
+   ]
+  },
+  {
+   "name": "Fluid pressure",
+   "topics": [
+    "pressureduetoafluidcolumn",
+    "pascalslawanditsapplications",
+    "effectofgravityonfluidpressure"
+   ]
+  },
+  {
+   "name": "Viscosity and flow",
+   "topics": [
+    "viscosity",
+    "stokeslaw",
+    "terminalvelocity",
+    "streamlineandturbulentflow",
+    "criticalvelocity",
+    "bernoullisprincipleanditsapplications"
+   ]
+  },
+  {
+   "name": "Surface tension",
+   "topics": [
+    "surfaceenergyandsurfacetension",
+    "angleofcontact",
+    "excessofpressureacrossacurvedsurface",
+    "applicationofsurfacetensiondropsbubblesandcapillaryrise"
+   ]
+  },
+  {
+   "name": "Heat",
+   "topics": [
+    "heattemperatureandthermalexpansion",
+    "specificheatcapacityandcalorimetry",
+    "changeofstateandlatentheat",
+    "heattransferconductionconvectionandradiation"
+   ]
+  }
+ ],
+ "Thermodynamics": [
+  {
+   "name": "Basic concepts",
+   "topics": [
+    "thermalequilibriumandtheconceptoftemperature",
+    "zerothlawofthermodynamics",
+    "heatworkandinternalenergy"
+   ]
+  },
+  {
+   "name": "First law",
+   "topics": [
+    "firstlawofthermodynamics",
+    "isothermalandadiabaticprocesses"
+   ]
+  },
+  {
+   "name": "Second law and processes",
+   "topics": [
+    "secondlawofthermodynamics",
+    "reversibleandirreversibleprocesses"
+   ]
+  }
+ ],
+ "Kinetic Theory of Gases": [
+  {
+   "name": "Gas laws and work",
+   "topics": [
+    "equationofstateofaperfectgas",
+    "workdoneoncompressingagas"
+   ]
+  },
+  {
+   "name": "Kinetic theory and pressure",
+   "topics": [
+    "kinetictheoryofgasesassumptions",
+    "conceptofpressure",
+    "kineticinterpretationoftemperature"
+   ]
+  },
+  {
+   "name": "Molecular speeds",
+   "topics": [
+    "rmsspeedofgasmolecules",
+    "degreesoffreedom"
+   ]
+  },
+  {
+   "name": "Energy and specific heats",
+   "topics": [
+    "lawofequipartitionofenergy",
+    "applicationstospecificheatcapacitiesofgases"
+   ]
+  },
+  {
+   "name": "Mean free path and Avogadro",
+   "topics": [
+    "meanfreepath",
+    "avogadrosnumber"
+   ]
+  }
+ ],
+ "Oscillations and Waves": [
+  {
+   "name": "Basics of oscillation",
+   "topics": [
+    "oscillationsandperiodicmotion",
+    "timeperiodfrequencyanddisplacementasafunctionoftime",
+    "periodicfunctions"
+   ]
+  },
+  {
+   "name": "Simple harmonic motion",
+   "topics": [
+    "simpleharmonicmotionshmanditsequation",
+    "phase",
+    "oscillationsofaspringrestoringforceandforceconstant",
+    "energyinshmkineticandpotentialenergies",
+    "simplependulumandderivationofitstimeperiod"
+   ]
+  },
+  {
+   "name": "Wave motion",
+   "topics": [
+    "wavemotionlongitudinalandtransversewaves",
+    "speedofatravellingwave",
+    "displacementrelationforaprogressivewave"
+   ]
+  },
+  {
+   "name": "Superposition and reflection",
+   "topics": [
+    "principleofsuperpositionofwaves",
+    "reflectionofwaves"
+   ]
+  },
+  {
+   "name": "Standing waves and beats",
+   "topics": [
+    "standingwavesinstringsandorganpipes",
+    "fundamentalmodeandharmonics",
+    "beats"
+   ]
+  }
+ ],
+ "Electrostatics": [
+  {
+   "name": "Charges and Coulomb's law",
+   "topics": [
+    "electricchargesandconservationofcharge",
+    "coulombslawforcesbetweenpointcharges",
+    "forcesbetweenmultiplecharges",
+    "superpositionprinciple",
+    "continuouschargedistribution"
+   ]
+  },
+  {
+   "name": "Electric field",
+   "topics": [
+    "electricfieldduetoapointcharge",
+    "electricfieldlines",
+    "electricdipoleandelectricfieldduetoadipole",
+    "torqueonadipoleinauniformelectricfield"
+   ]
+  },
+  {
+   "name": "Flux and Gauss's law",
+   "topics": [
+    "electricflux",
+    "gaussslawanditsapplications"
+   ]
+  },
+  {
+   "name": "Potential and energy",
+   "topics": [
+    "electricpotentialpointchargeelectricdipolesystemofcharges",
+    "potentialdifferenceandequipotentialsurfaces",
+    "electricalpotentialenergyofasystemofchargesandofadipole"
+   ]
+  },
+  {
+   "name": "Conductors and capacitors",
+   "topics": [
+    "conductorsandinsulators",
+    "dielectricsandelectricpolarization",
+    "capacitorsandcapacitance",
+    "combinationofcapacitorsinseriesandparallel",
+    "capacitanceofaparallelplatecapacitorwithandwithoutdielectric",
+    "energystoredinacapacitor"
+   ]
+  }
+ ],
+ "Current Electricity": [
+  {
+   "name": "Current, resistance and Ohm's law",
+   "topics": [
+    "electriccurrentanddriftvelocity",
+    "mobilityanditsrelationwithelectriccurrent",
+    "ohmslaw",
+    "electricalresistance",
+    "ivcharacteristicsofohmicandnonohmicconductors"
+   ]
+  },
+  {
+   "name": "Power and resistivity",
+   "topics": [
+    "electricalenergyandpower",
+    "electricalresistivityandconductivity"
+   ]
+  },
+  {
+   "name": "Resistor networks",
+   "topics": [
+    "seriesandparallelcombinationsofresistors",
+    "temperaturedependenceofresistance"
+   ]
+  },
+  {
+   "name": "Cells and emf",
+   "topics": [
+    "internalresistance",
+    "potentialdifferenceandemfofacell",
+    "combinationofcellsinseriesandparallel"
+   ]
+  },
+  {
+   "name": "Bridges and circuit laws",
+   "topics": [
+    "kirchhoffslawsandtheirapplications",
+    "wheatstonebridge",
+    "metrebridgeslidewirebridge"
+   ]
+  }
+ ],
+ "Magnetic Effects of Current and Magnetism": [
+  {
+   "name": "Field due to currents",
+   "topics": [
+    "biotsavartlawanditsapplicationtoacurrentcarryingcircularloop",
+    "ampereslawanditsapplicationstoinfinitelylongstraightwireandsolenoid"
+   ]
+  },
+  {
+   "name": "Force on charges and currents",
+   "topics": [
+    "forceonamovingchargeinuniformmagneticandelectricfields",
+    "forceonacurrentcarryingconductorinauniformmagneticfield",
+    "forcebetweentwoparallelcurrentcarryingconductorsanddefinitionofampere"
+   ]
+  },
+  {
+   "name": "Torque and galvanometer",
+   "topics": [
+    "torqueonacurrentloopinauniformmagneticfield",
+    "movingcoilgalvanometeritssensitivityandconversiontoammeterandvoltmeter"
+   ]
+  },
+  {
+   "name": "Magnetic dipoles",
+   "topics": [
+    "currentloopasamagneticdipoleanditsmagneticdipolemoment",
+    "barmagnetasanequivalentsolenoid",
+    "magneticfieldlines",
+    "magneticfieldduetoamagneticdipolealongitsaxisandperpendiculartoitsaxis",
+    "torqueonamagneticdipoleinauniformmagneticfield"
+   ]
+  },
+  {
+   "name": "Magnetic materials",
+   "topics": [
+    "paradiaandferromagneticsubstances",
+    "effectoftemperatureonmagneticproperties"
+   ]
+  }
+ ],
+ "Electromagnetic Induction and Alternating Currents": [
+  {
+   "name": "Induction",
+   "topics": [
+    "faradayslaw",
+    "inducedemfandcurrent",
+    "lenzslaw",
+    "eddycurrents"
+   ]
+  },
+  {
+   "name": "Inductance",
+   "topics": [
+    "selfinductance",
+    "mutualinductance"
+   ]
+  },
+  {
+   "name": "AC basics",
+   "topics": [
+    "alternatingcurrents",
+    "peakandrmsvalueofalternatingcurrentandvoltage"
+   ]
+  },
+  {
+   "name": "AC circuits",
+   "topics": [
+    "reactanceandimpedance",
+    "lcrseriescircuit",
+    "resonance",
+    "powerinaccircuits",
+    "wattlesscurrent"
+   ]
+  },
+  {
+   "name": "AC machines",
+   "topics": [
+    "acgenerator",
+    "transformer"
+   ]
+  }
+ ],
+ "Electromagnetic Waves": [
+  {
+   "name": "Displacement current and EM waves",
+   "topics": [
+    "displacementcurrent",
+    "electromagneticwavesandtheircharacteristics",
+    "transversenatureofelectromagneticwaves"
+   ]
+  },
+  {
+   "name": "Spectrum and applications",
+   "topics": [
+    "electromagneticspectrum",
+    "applicationsofelectromagneticwaves"
+   ]
+  }
+ ],
+ "Optics": [
+  {
+   "name": "Reflection and mirrors",
+   "topics": [
+    "reflectionoflight",
+    "sphericalmirrorsandmirrorformula"
+   ]
+  },
+  {
+   "name": "Refraction and lenses",
+   "topics": [
+    "refractionatplaneandsphericalsurfaces",
+    "thinlensformula",
+    "lensmakersformula",
+    "totalinternalreflectionanditsapplications",
+    "magnification",
+    "powerofalens",
+    "combinationofthinlensesincontact"
+   ]
+  },
+  {
+   "name": "Prisms and instruments",
+   "topics": [
+    "refractionoflightthroughaprism",
+    "microscopeandastronomicaltelescopereflectingandrefractingandtheirmagnifyingpowers"
+   ]
+  },
+  {
+   "name": "Wavefronts",
+   "topics": [
+    "wavefrontandhuygensprinciple",
+    "lawsofreflectionandrefractionusinghuygensprinciple"
+   ]
+  },
+  {
+   "name": "Interference and diffraction",
+   "topics": [
+    "interferenceyoungsdoubleslitexperimentandfringewidth",
+    "coherentsourcesandsustainedinterferenceoflight",
+    "diffractionduetoasingleslitandwidthofcentralmaximum"
+   ]
+  },
+  {
+   "name": "Polarization",
+   "topics": [
+    "polarizationplanepolarisedlight",
+    "brewsterslaw",
+    "usesofplanepolarisedlightandpolaroid"
+   ]
+  }
+ ],
+ "Dual Nature of Matter and Radiation": [
+  {
+   "name": "Photoelectric effect",
+   "topics": [
+    "dualnatureofradiation",
+    "photoelectriceffect",
+    "hertzandlenardsobservations",
+    "einsteinsphotoelectricequation",
+    "particlenatureoflight"
+   ]
+  },
+  {
+   "name": "Matter waves",
+   "topics": [
+    "matterwaves",
+    "wavenatureofparticles",
+    "debroglierelation"
+   ]
+  }
+ ],
+ "Atoms and Nuclei": [
+  {
+   "name": "Atomic models",
+   "topics": [
+    "alphaparticlescatteringexperiment",
+    "rutherfordsmodelofatom",
+    "bohrmodel",
+    "energylevels",
+    "hydrogenspectrum"
+   ]
+  },
+  {
+   "name": "Nucleus and mass",
+   "topics": [
+    "compositionandsizeofnucleus",
+    "atomicmasses",
+    "massenergyrelation",
+    "massdefect",
+    "bindingenergypernucleonanditsvariationwithmassnumber"
+   ]
+  },
+  {
+   "name": "Nuclear reactions",
+   "topics": [
+    "nuclearfission",
+    "nuclearfusion"
+   ]
+  }
+ ],
+ "Electronic Devices": [
+  {
+   "name": "Diodes",
+   "topics": [
+    "semiconductors",
+    "semiconductordiodeivcharacteristicsinforwardandreversebias",
+    "diodeasarectifier",
+    "ivcharacteristicsofled"
+   ]
+  },
+  {
+   "name": "Photo and solar devices",
+   "topics": [
+    "photodiode",
+    "solarcell"
+   ]
+  },
+  {
+   "name": "Zener diodes",
+   "topics": [
+    "zenerdiode",
+    "zenerdiodeasavoltageregulator"
+   ]
+  },
+  {
+   "name": "Logic gates",
+   "topics": [
+    "logicgatesorandnotnandnor"
+   ]
+  }
+ ],
+ "Experimental Skills": [
+  {
+   "name": "Measuring instruments",
+   "topics": [
+    "verniercalipersinternalandexternaldiameteranddepthofavessel",
+    "screwgaugethicknessordiameterofthinsheetorwire"
+   ]
+  },
+  {
+   "name": "Mechanics and fluids",
+   "topics": [
+    "simplependulumdissipationofenergybyplottingsquareofamplitudeagainsttime",
+    "metrescalemassofanobjectbytheprincipleofmoments",
+    "youngsmodulusofelasticityofametallicwire",
+    "surfacetensionofwaterbycapillaryriseandeffectofdetergents",
+    "coefficientofviscosityofaviscousliquidbyterminalvelocity"
+   ]
+  },
+  {
+   "name": "Sound, heat and electricity",
+   "topics": [
+    "speedofsoundinairusingaresonancetube",
+    "specificheatcapacityofsolidandliquidbymethodofmixtures",
+    "resistivityofawireusingametrebridge",
+    "resistanceofawireusingohmslaw",
+    "resistanceandfigureofmeritofagalvanometerbyhalfdeflectionmethod"
+   ]
+  },
+  {
+   "name": "Optics experiments",
+   "topics": [
+    "focallengthofconvexmirrorconcavemirrorandconvexlensbyparallaxmethod",
+    "angleofdeviationvsangleofincidenceforatriangularprism",
+    "refractiveindexofaglassslabusingatravellingmicroscope"
+   ]
+  },
+  {
+   "name": "Semiconductor experiments",
+   "topics": [
+    "characteristiccurvesofpnjunctiondiodeinforwardandreversebias",
+    "characteristiccurvesofzenerdiodeandreversebreakdownvoltage",
+    "identificationofdiodeledresistorandcapacitorfromamixedcollection"
+   ]
+  }
+ ],
+ "Some Basic Concepts in Chemistry": [
+  {
+   "name": "Matter and atoms",
+   "topics": [
+    "matteranditsnature",
+    "daltonsatomictheory",
+    "conceptofatommoleculeelementandcompound"
+   ]
+  },
+  {
+   "name": "Laws and masses",
+   "topics": [
+    "lawsofchemicalcombination",
+    "atomicandmolecularmasses"
+   ]
+  },
+  {
+   "name": "Moles and formulae",
+   "topics": [
+    "moleconceptandmolarmass",
+    "percentagecomposition",
+    "empiricalandmolecularformulae",
+    "chemicalequationsandstoichiometry"
+   ]
+  }
+ ],
+ "Atomic Structure": [
+  {
+   "name": "Light and photoelectric effect",
+   "topics": [
+    "natureofelectromagneticradiation",
+    "photoelectriceffect"
+   ]
+  },
+  {
+   "name": "Bohr model",
+   "topics": [
+    "spectrumofhydrogenatom",
+    "bohrmodelofhydrogenatomanditspostulates",
+    "energyofelectronandradiioforbits",
+    "limitationsofbohrsmodel"
+   ]
+  },
+  {
+   "name": "Wave nature and uncertainty",
+   "topics": [
+    "dualnatureofmatter",
+    "debrogliesrelationship",
+    "heisenberguncertaintyprinciple",
+    "elementaryideasofquantummechanicsandquantummechanicalmodelofatom"
+   ]
+  },
+  {
+   "name": "Orbitals and quantum numbers",
+   "topics": [
+    "atomicorbitalsasoneelectronwavefunctions",
+    "variationofpsiandpsisquaredwithrfor1sand2sorbitals",
+    "quantumnumbersprincipalangularmomentumandmagnetic",
+    "shapesofspanddorbitals",
+    "electronspinandspinquantumnumber"
+   ]
+  },
+  {
+   "name": "Filling rules and configurations",
+   "topics": [
+    "aufbauprinciple",
+    "paulisexclusionprinciple",
+    "hundsrule",
+    "electronicconfigurationofelements",
+    "extrastabilityofhalffilledandcompletelyfilledorbitals"
+   ]
+  }
+ ],
+ "Chemical Bonding and Molecular Structure": [
+  {
+   "name": "Ionic and covalent bonds",
+   "topics": [
+    "kossellewisapproachtochemicalbondformation",
+    "ionicbondingandfactorsaffectingitsformation",
+    "latticeenthalpy",
+    "covalentbondingandelectronegativity",
+    "fajansrule",
+    "dipolemoment"
+   ]
+  },
+  {
+   "name": "Shapes and hybridization",
+   "topics": [
+    "vseprtheoryandshapesofsimplemolecules",
+    "valencebondtheory",
+    "hybridizationinvolvingspanddorbitals",
+    "resonance"
+   ]
+  },
+  {
+   "name": "Molecular orbitals",
+   "topics": [
+    "molecularorbitaltheoryandlcaos",
+    "bondingandantibondingmolecularorbitals",
+    "sigmaandpibonds",
+    "molecularorbitalelectronicconfigurationsofhomonucleardiatomicmolecules",
+    "bondorderbondlengthandbondenergy"
+   ]
+  },
+  {
+   "name": "Other bonding",
+   "topics": [
+    "metallicbonding",
+    "hydrogenbondinganditsapplications"
+   ]
+  }
+ ],
+ "Chemical Thermodynamics": [
+  {
+   "name": "Basic terms",
+   "topics": [
+    "systemandsurroundings",
+    "extensiveandintensiveproperties",
+    "statefunctions",
+    "entropy",
+    "typesofprocesses"
+   ]
+  },
+  {
+   "name": "Heat and enthalpy",
+   "topics": [
+    "workheatinternalenergyandenthalpy",
+    "heatcapacityandmolarheatcapacity",
+    "hessslawofconstantheatsummation",
+    "enthalpiesofbonddissociationcombustionformationatomizationsublimationphasetransitionhydrationionizationandsolution"
+   ]
+  },
+  {
+   "name": "Spontaneity and Gibbs energy",
+   "topics": [
+    "spontaneityofprocesses",
+    "changeinentropyofuniverseandgibbsenergyofsystemascriteriaforspontaneity",
+    "standardgibbsenergychangeandequilibriumconstant"
+   ]
+  }
+ ],
+ "Solutions": [
+  {
+   "name": "Concentration",
+   "topics": [
+    "molalitymolaritymolefractionandpercentagebyvolumeandbymass"
+   ]
+  },
+  {
+   "name": "Vapour pressure and ideal solutions",
+   "topics": [
+    "vapourpressureofsolutionsandraoultslaw",
+    "idealandnonidealsolutions",
+    "vapourpressurecompositionplots"
+   ]
+  },
+  {
+   "name": "Colligative properties",
+   "topics": [
+    "colligativepropertiesofdilutesolutions",
+    "relativeloweringofvapourpressure",
+    "depressionoffreezingpoint",
+    "elevationofboilingpoint",
+    "osmoticpressure"
+   ]
+  },
+  {
+   "name": "Molar mass and van't Hoff factor",
+   "topics": [
+    "determinationofmolecularmassusingcolligativeproperties",
+    "abnormalvalueofmolarmass",
+    "vanthofffactoranditssignificance"
+   ]
+  }
+ ],
+ "Equilibrium": [
+  {
+   "name": "Dynamic equilibrium",
+   "topics": [
+    "dynamicequilibrium",
+    "equilibriainvolvingphysicalprocessessolidliquidliquidgasgasgassolidgas",
+    "henryslaw"
+   ]
+  },
+  {
+   "name": "Equilibrium constants",
+   "topics": [
+    "lawofchemicalequilibrium",
+    "equilibriumconstantskpandkcandtheirsignificance",
+    "significanceofdeltaganddeltagstandardinchemicalequilibrium",
+    "factorsaffectingequilibriumconcentrationpressuretemperaturecatalyst",
+    "lechateliersprinciple"
+   ]
+  },
+  {
+   "name": "Electrolytes and acid-base",
+   "topics": [
+    "weakandstrongelectrolytesandionizationofelectrolytes",
+    "acidandbaseconceptsarrheniusbronstedlowryandlewis",
+    "acidbaseequilibriamultistageionizationandionizationconstants",
+    "ionizationofwaterandthephscale"
+   ]
+  },
+  {
+   "name": "Common ion and salts",
+   "topics": [
+    "commonioneffect",
+    "hydrolysisofsaltsandphoftheirsolutions",
+    "solubilityofsparinglysolublesaltsandsolubilityproduct",
+    "buffersolutions"
+   ]
+  }
+ ],
+ "Redox Reactions and Electrochemistry": [
+  {
+   "name": "Redox basics",
+   "topics": [
+    "electronicconceptsofoxidationandreduction",
+    "redoxreactionsandoxidationnumber",
+    "rulesforassigningoxidationnumber",
+    "balancingofredoxreactions"
+   ]
+  },
+  {
+   "name": "Conductance",
+   "topics": [
+    "electrolyticandmetallicconduction",
+    "conductanceinelectrolyticsolutions",
+    "molarconductivityanditsvariationwithconcentration",
+    "kohlrauschslawanditsapplications"
+   ]
+  },
+  {
+   "name": "Cells and electrodes",
+   "topics": [
+    "electrolyticandgalvaniccells",
+    "differenttypesofelectrodes",
+    "standardelectrodepotential",
+    "halfcellandcellreactions",
+    "emfofagalvaniccellanditsmeasurement"
+   ]
+  },
+  {
+   "name": "Nernst and Gibbs energy",
+   "topics": [
+    "nernstequationanditsapplications",
+    "relationbetweencellpotentialandgibbsenergychange"
+   ]
+  },
+  {
+   "name": "Batteries and fuel cells",
+   "topics": [
+    "drycellandleadaccumulator",
+    "fuelcells"
+   ]
+  }
+ ],
+ "Chemical Kinetics": [
+  {
+   "name": "Rate basics",
+   "topics": [
+    "rateofachemicalreaction",
+    "factorsaffectingrateconcentrationtemperaturepressureandcatalyst"
+   ]
+  },
+  {
+   "name": "Order and rate law",
+   "topics": [
+    "elementaryandcomplexreactions",
+    "orderandmolecularityofreactions",
+    "ratelawrateconstantanditsunits",
+    "differentialandintegralformsofzeroandfirstorderreactions",
+    "characteristicsandhalflivesofzeroandfirstorderreactions"
+   ]
+  },
+  {
+   "name": "Temperature and activation",
+   "topics": [
+    "effectoftemperatureonrateofreaction",
+    "arrheniustheoryandactivationenergyanditscalculation",
+    "collisiontheoryofbimoleculargaseousreactions"
+   ]
+  }
+ ],
+ "Classification of Elements and Periodicity in Properties": [
+  {
+   "name": "Periodic table",
+   "topics": [
+    "modernperiodiclawandpresentformoftheperiodictable",
+    "spdandfblockelements"
+   ]
+  },
+  {
+   "name": "Periodic trends",
+   "topics": [
+    "periodictrendsinatomicandionicradii",
+    "periodictrendsinionizationenthalpy",
+    "periodictrendsinelectrongainenthalpy"
+   ]
+  },
+  {
+   "name": "Valence and reactivity",
+   "topics": [
+    "valenceandoxidationstates",
+    "periodictrendsinchemicalreactivity"
+   ]
+  }
+ ],
+ "p-Block Elements": [
+  {
+   "name": "General introduction",
+   "topics": [
+    "group13togroup18elementsgeneralintroduction"
+   ]
+  },
+  {
+   "name": "Trends and exceptions",
+   "topics": [
+    "electronicconfigurationandgeneraltrendsacrossperiodsanddowngroups",
+    "generaltrendsinphysicalandchemicalproperties",
+    "uniquebehaviourofthefirstelementineachgroup"
+   ]
+  }
+ ],
+ "d- and f-Block Elements": [
+  {
+   "name": "Transition basics",
+   "topics": [
+    "generalintroductionandelectronicconfigurationoftransitionelements",
+    "occurrenceandcharacteristicsoftransitionelements"
+   ]
+  },
+  {
+   "name": "First-row trends",
+   "topics": [
+    "trendsinfirstrowtransitionelementsphysicalpropertiesandionizationenthalpy",
+    "trendsinfirstrowtransitionelementsoxidationstatesandatomicradii"
+   ]
+  },
+  {
+   "name": "Properties and compounds",
+   "topics": [
+    "colourcatalyticbehaviourandmagneticpropertiesoftransitionelements",
+    "complexformationbytransitionelements",
+    "interstitialcompounds",
+    "alloyformation",
+    "preparationpropertiesandusesofk2cr2o7andkmno4"
+   ]
+  },
+  {
+   "name": "Inner transition elements",
+   "topics": [
+    "lanthanoidselectronicconfigurationoxidationstatesandlanthanoidcontraction",
+    "actinoidselectronicconfigurationandoxidationstates"
+   ]
+  }
+ ],
+ "Coordination Compounds": [
+  {
+   "name": "Basics and theory",
+   "topics": [
+    "introductiontocoordinationcompounds",
+    "wernerstheory"
+   ]
+  },
+  {
+   "name": "Ligands and naming",
+   "topics": [
+    "ligands",
+    "coordinationnumber",
+    "denticityandchelation",
+    "iupacnomenclatureofmononuclearcoordinationcompounds"
+   ]
+  },
+  {
+   "name": "Isomerism",
+   "topics": [
+    "isomerismincoordinationcompounds"
+   ]
+  },
+  {
+   "name": "Bonding and properties",
+   "topics": [
+    "bondingvalencebondapproach",
+    "basicideasofcrystalfieldtheory",
+    "colourandmagneticpropertiesofcoordinationcompounds"
+   ]
+  },
+  {
+   "name": "Applications",
+   "topics": [
+    "importanceofcoordinationcompoundsinqualitativeanalysisextractionofmetalsandbiologicalsystems"
+   ]
+  }
+ ],
+ "Purification and Characterisation of Organic Compounds": [
+  {
+   "name": "Purification",
+   "topics": [
+    "crystallization",
+    "sublimation",
+    "distillation",
+    "differentialextraction",
+    "chromatographyprinciplesandapplications"
+   ]
+  },
+  {
+   "name": "Analysis",
+   "topics": [
+    "qualitativeanalysisdetectionofnitrogensulphurphosphorusandhalogens",
+    "quantitativeanalysisestimationofcarbonhydrogennitrogenhalogenssulphurandphosphorus",
+    "calculationofempiricalandmolecularformulae",
+    "numericalproblemsinorganicquantitativeanalysis"
+   ]
+  }
+ ],
+ "Some Basic Principles of Organic Chemistry": [
+  {
+   "name": "Structure and classification",
+   "topics": [
+    "tetravalencyofcarbon",
+    "shapesofsimplemoleculesandhybridizationsandp",
+    "classificationoforganiccompoundsbyfunctionalgroups",
+    "organiccompoundscontaininghalogensoxygennitrogenandsulphur",
+    "homologousseries"
+   ]
+  },
+  {
+   "name": "Isomerism and nomenclature",
+   "topics": [
+    "structuralisomerismandstereoisomerism",
+    "nomenclaturetrivialandiupac"
+   ]
+  },
+  {
+   "name": "Reaction intermediates",
+   "topics": [
+    "covalentbondfissionhomolyticandheterolytic",
+    "freeradicalscarbocationsandcarbanions",
+    "stabilityofcarbocationsandfreeradicals",
+    "electrophilesandnucleophiles"
+   ]
+  },
+  {
+   "name": "Electronic effects",
+   "topics": [
+    "inductiveeffect",
+    "electromericeffect",
+    "resonance",
+    "hyperconjugation"
+   ]
+  },
+  {
+   "name": "Reaction types",
+   "topics": [
+    "commontypesoforganicreactionssubstitutionadditioneliminationandrearrangement"
+   ]
+  }
+ ],
+ "Hydrocarbons": [
+  {
+   "name": "Basics and nomenclature",
+   "topics": [
+    "classificationandisomerismofhydrocarbons",
+    "iupacnomenclatureofhydrocarbons",
+    "generalmethodsofpreparationpropertiesandreactions"
+   ]
+  },
+  {
+   "name": "Alkanes",
+   "topics": [
+    "conformationsofethanesawhorseandnewmanprojections",
+    "mechanismofhalogenationofalkanes"
+   ]
+  },
+  {
+   "name": "Alkenes",
+   "topics": [
+    "geometricalisomerisminalkenes",
+    "mechanismofelectrophilicadditiontoalkenes",
+    "additionofhydrogenhalogenswaterandhydrogenhalidesmarkownikoffsandperoxideeffect",
+    "ozonolysisandpolymerizationofalkenes"
+   ]
+  },
+  {
+   "name": "Alkynes",
+   "topics": [
+    "acidiccharacterofalkynes",
+    "additionofhydrogenhalogenswaterandhydrogenhalidestoalkynespolymerizationofalkynes"
+   ]
+  },
+  {
+   "name": "Aromatic hydrocarbons",
+   "topics": [
+    "nomenclatureofaromatichydrocarbons",
+    "structureandaromaticityofbenzene",
+    "mechanismofelectrophilicsubstitutioninbenzene",
+    "halogenationandnitrationofbenzene",
+    "friedelcraftsalkylationandacylation",
+    "directiveinfluenceofthefunctionalgroupinmonosubstitutedbenzene"
+   ]
+  }
+ ],
+ "Organic Compounds Containing Halogens": [
+  {
+   "name": "Preparation and properties",
+   "topics": [
+    "generalmethodsofpreparation",
+    "propertiesandreactions"
+   ]
+  },
+  {
+   "name": "Reactions and mechanisms",
+   "topics": [
+    "natureofcxbond",
+    "mechanismsofsubstitutionreactions"
+   ]
+  },
+  {
+   "name": "Uses and environment",
+   "topics": [
+    "usesandenvironmentaleffectsofchloroformiodoformfreonsandddt"
+   ]
+  }
+ ],
+ "Organic Compounds Containing Oxygen": [
+  {
+   "name": "Alcohols and phenols",
+   "topics": [
+    "identificationofprimarysecondaryandtertiaryalcohols",
+    "mechanismofdehydrationofalcohols",
+    "acidicnatureofphenols",
+    "electrophilicsubstitutioninphenolshalogenationnitrationandsulphonation",
+    "reimertiemannreaction"
+   ]
+  },
+  {
+   "name": "Ethers and carbonyl basics",
+   "topics": [
+    "structureofethers",
+    "natureofcarbonylgroup",
+    "nucleophilicadditiontothecarbonylgroup",
+    "relativereactivitiesofaldehydesandketones"
+   ]
+  },
+  {
+   "name": "Carbonyl reactions",
+   "topics": [
+    "nucleophilicadditionwithhcnnh3anditsderivatives",
+    "grignardreagent",
+    "oxidationandreductionofcarbonylcompoundswolffkishnerandclemmensen"
+   ]
+  },
+  {
+   "name": "Named reactions",
+   "topics": [
+    "acidityofalphahydrogen",
+    "aldolcondensation",
+    "cannizzaroreaction",
+    "haloformreaction"
+   ]
+  },
+  {
+   "name": "Tests and carboxylic acids",
+   "topics": [
+    "chemicalteststodistinguishaldehydesandketones",
+    "acidicstrengthofcarboxylicacidsandfactorsaffectingit"
+   ]
+  }
+ ],
+ "Organic Compounds Containing Nitrogen": [
+  {
+   "name": "Amines",
+   "topics": [
+    "nomenclatureclassificationandstructureofamines",
+    "basiccharacterofamines",
+    "identificationofprimarysecondaryandtertiaryamines"
+   ]
+  },
+  {
+   "name": "Diazonium salts",
+   "topics": [
+    "diazoniumsaltsandtheirimportanceinsyntheticorganicchemistry"
+   ]
+  }
+ ],
+ "Biomolecules": [
+  {
+   "name": "Carbohydrates",
+   "topics": [
+    "classificationofcarbohydrates",
+    "aldosesandketoses",
+    "monosaccharidesglucoseandfructose",
+    "constituentmonosaccharidesofoligosaccharidessucroselactoseandmaltose"
+   ]
+  },
+  {
+   "name": "Proteins and enzymes",
+   "topics": [
+    "alphaaminoacidsandpeptidebond",
+    "polypeptidesandproteinsprimarysecondarytertiaryandquaternarystructure",
+    "denaturationofproteins",
+    "enzymes"
+   ]
+  },
+  {
+   "name": "Vitamins, nucleic acids and hormones",
+   "topics": [
+    "vitaminsclassificationandfunctions",
+    "nucleicacidschemicalconstitutionandbiologicalfunctionsofdnaandrna",
+    "hormonesgeneralintroduction"
+   ]
+  }
+ ],
+ "Principles Related to Practical Chemistry": [
+  {
+   "name": "Organic qualitative tests",
+   "topics": [
+    "detectionofextraelementsnitrogensulphurhalogensinorganiccompounds",
+    "detectionofhydroxylcarbonylcarboxylandaminofunctionalgroups"
+   ]
+  },
+  {
+   "name": "Preparations",
+   "topics": [
+    "preparationofinorganiccompoundsmohrssaltandpotashalum",
+    "preparationoforganiccompoundsacetanilidepnitroacetanilideanilineyellowandiodoform"
+   ]
+  },
+  {
+   "name": "Titrations",
+   "topics": [
+    "titrimetricexercisesacidsbasesandindicatorsoxalicacidvskmno4mohrssaltvskmno4"
+   ]
+  },
+  {
+   "name": "Salt analysis and thermochemistry",
+   "topics": [
+    "chemicalprinciplesofqualitativesaltanalysiscationsandanions",
+    "enthalpyofsolutionofcuso4",
+    "enthalpyofneutralizationofstrongacidandstrongbase"
+   ]
+  },
+  {
+   "name": "Sols and kinetics",
+   "topics": [
+    "preparationoflyophilicandlyophobicsols",
+    "kineticstudyofthereactionofiodideionswithhydrogenperoxide"
+   ]
+  }
+ ],
+ "Sets, Relations and Functions": [
+  {
+   "name": "Sets",
+   "topics": [
+    "setsandtheirrepresentation",
+    "unionintersectionandcomplementofsetsandtheiralgebraicproperties",
+    "powerset"
+   ]
+  },
+  {
+   "name": "Relations",
+   "topics": [
+    "relationsandtypesofrelations",
+    "equivalencerelations"
+   ]
+  },
+  {
+   "name": "Functions",
+   "topics": [
+    "functions",
+    "oneoneintoandontofunctions",
+    "compositionoffunctions"
+   ]
+  }
+ ],
+ "Complex Numbers and Quadratic Equations": [
+  {
+   "name": "Complex number basics",
+   "topics": [
+    "complexnumbersasorderedpairsofreals",
+    "representationofcomplexnumbersintheformaibandinaplane",
+    "arganddiagram"
+   ]
+  },
+  {
+   "name": "Complex algebra and modulus",
+   "topics": [
+    "algebraofcomplexnumbers",
+    "modulusandargumentamplitudeofacomplexnumber"
+   ]
+  },
+  {
+   "name": "Quadratic equations",
+   "topics": [
+    "quadraticequationsinrealandcomplexnumbersystemsandtheirsolutions",
+    "relationsbetweenrootsandcoefficients",
+    "natureofroots",
+    "formationofquadraticequationswithgivenroots"
+   ]
+  }
+ ],
+ "Matrices and Determinants": [
+  {
+   "name": "Matrices",
+   "topics": [
+    "matricesandalgebraofmatrices",
+    "typesofmatrices"
+   ]
+  },
+  {
+   "name": "Determinants",
+   "topics": [
+    "determinantsandmatricesofordertwoandthree",
+    "evaluationofdeterminants",
+    "areaoftrianglesusingdeterminants"
+   ]
+  },
+  {
+   "name": "Inverse and linear systems",
+   "topics": [
+    "adjointandinverseofasquarematrix",
+    "testofconsistencyoflinearequations",
+    "solutionofsimultaneouslinearequationsintwoorthreevariablesusingmatrices"
+   ]
+  }
+ ],
+ "Permutations and Combinations": [
+  {
+   "name": "Counting principle",
+   "topics": [
+    "fundamentalprincipleofcounting"
+   ]
+  },
+  {
+   "name": "Permutations and combinations",
+   "topics": [
+    "permutations",
+    "combinations",
+    "meaningofpnrandcnr",
+    "simpleapplications"
+   ]
+  }
+ ],
+ "Binomial Theorem": [
+  {
+   "name": "Expansion",
+   "topics": [
+    "binomialtheoremforapositiveintegralindex",
+    "generalterm"
+   ]
+  },
+  {
+   "name": "Middle term and applications",
+   "topics": [
+    "middleterm",
+    "simpleapplications"
+   ]
+  }
+ ],
+ "Sequence and Series": [
+  {
+   "name": "Arithmetic progression",
+   "topics": [
+    "arithmeticprogression"
+   ]
+  },
+  {
+   "name": "Geometric progression",
+   "topics": [
+    "geometricprogression"
+   ]
+  },
+  {
+   "name": "Means",
+   "topics": [
+    "insertionofarithmeticmeansbetweentwonumbers",
+    "insertionofgeometricmeansbetweentwonumbers",
+    "relationbetweenamandgm"
+   ]
+  }
+ ],
+ "Limit, Continuity and Differentiability": [
+  {
+   "name": "Functions",
+   "topics": [
+    "realvaluedfunctionsandalgebraoffunctions",
+    "polynomialrationaltrigonometriclogarithmicandexponentialfunctions",
+    "inversefunctions",
+    "graphsofsimplefunctions"
+   ]
+  },
+  {
+   "name": "Limits and continuity",
+   "topics": [
+    "limits",
+    "continuity",
+    "differentiability"
+   ]
+  },
+  {
+   "name": "Differentiation rules",
+   "topics": [
+    "differentiationofthesumdifferenceproductandquotientoftwofunctions",
+    "differentiationoftrigonometricinversetrigonometriclogarithmicexponentialcompositeandimplicitfunctions",
+    "derivativesoforderuptotwo"
+   ]
+  },
+  {
+   "name": "Applications of derivatives",
+   "topics": [
+    "rateofchangeofquantities",
+    "monotonicincreasinganddecreasingfunctions",
+    "maximaandminimaoffunctionsofonevariable"
+   ]
+  }
+ ],
+ "Integral Calculus": [
+  {
+   "name": "Indefinite integrals",
+   "topics": [
+    "integralasanantiderivative",
+    "fundamentalintegralsinvolvingalgebraictrigonometricexponentialandlogarithmicfunctions",
+    "integrationbysubstitution",
+    "integrationbyparts",
+    "integrationbypartialfractions",
+    "integrationusingtrigonometricidentities",
+    "evaluationofsimpleintegralsofthelistedstandardforms"
+   ]
+  },
+  {
+   "name": "Definite integrals",
+   "topics": [
+    "fundamentaltheoremofcalculus",
+    "propertiesofdefiniteintegrals",
+    "evaluationofdefiniteintegrals"
+   ]
+  },
+  {
+   "name": "Area",
+   "topics": [
+    "determiningareasofregionsboundedbysimplecurvesinstandardforms"
+   ]
+  }
+ ],
+ "Differential Equations": [
+  {
+   "name": "Order and degree",
+   "topics": [
+    "ordinarydifferentialequationsorderanddegree"
+   ]
+  },
+  {
+   "name": "Solution methods",
+   "topics": [
+    "solutionbythemethodofseparationofvariables",
+    "solutionofhomogeneousdifferentialequations",
+    "solutionoflineardifferentialequationsofthetypedydxpxyqx"
+   ]
+  }
+ ],
+ "Co-ordinate Geometry": [
+  {
+   "name": "Coordinates and distance",
+   "topics": [
+    "cartesiansystemofrectangularcoordinatesinaplane",
+    "distanceformula",
+    "sectionformula",
+    "locusanditsequation"
+   ]
+  },
+  {
+   "name": "Straight lines",
+   "topics": [
+    "slopeofaline",
+    "parallelandperpendicularlines",
+    "interceptsofalineonthecoordinateaxes",
+    "variousformsofequationsofaline",
+    "intersectionoflines",
+    "anglesbetweentwolines",
+    "conditionsforconcurrenceofthreelines",
+    "distanceofapointfromaline"
+   ]
+  },
+  {
+   "name": "Triangles and circles",
+   "topics": [
+    "coordinatesofcentroidorthocentreandcircumcentreofatriangle",
+    "standardformofequationofacircle",
+    "generalformofequationofacircleitsradiusandcentre",
+    "equationofacirclewhenendpointsofadiameteraregiven",
+    "pointsofintersectionofalineandacirclewithcentreattheorigin"
+   ]
+  },
+  {
+   "name": "Conics",
+   "topics": [
+    "sectionsofconicsparabolaellipseandhyperbolainstandardforms"
+   ]
+  }
+ ],
+ "Three Dimensional Geometry": [
+  {
+   "name": "Points and distances in space",
+   "topics": [
+    "coordinatesofapointinspace",
+    "distancebetweentwopointsinspace",
+    "sectionformulainspace"
+   ]
+  },
+  {
+   "name": "Direction of lines",
+   "topics": [
+    "directionratiosanddirectioncosines",
+    "anglebetweentwointersectinglines"
+   ]
+  },
+  {
+   "name": "Lines and skew lines",
+   "topics": [
+    "equationofalineinspace",
+    "skewlines",
+    "shortestdistancebetweenskewlinesanditsequation"
+   ]
+  }
+ ],
+ "Vector Algebra": [
+  {
+   "name": "Vectors and components",
+   "topics": [
+    "vectorsandscalars",
+    "additionofvectors",
+    "componentsofavectorintwodimensionsandthreedimensionalspace"
+   ]
+  },
+  {
+   "name": "Products",
+   "topics": [
+    "scalarproduct",
+    "vectorproduct"
+   ]
+  }
+ ],
+ "Statistics and Probability": [
+  {
+   "name": "Central tendency and dispersion",
+   "topics": [
+    "measuresofdispersion",
+    "meanmedianandmodeofgroupedandungroupeddata",
+    "standarddeviationvarianceandmeandeviationforgroupedandungroupeddata"
+   ]
+  },
+  {
+   "name": "Probability rules",
+   "topics": [
+    "probabilityofanevent",
+    "additiontheoremofprobability",
+    "multiplicationtheoremofprobability"
+   ]
+  },
+  {
+   "name": "Bayes and distributions",
+   "topics": [
+    "bayestheorem",
+    "probabilitydistributionofarandomvariable"
+   ]
+  }
+ ],
+ "Trigonometry": [
+  {
+   "name": "Identities and functions",
+   "topics": [
+    "trigonometricalidentities",
+    "trigonometricalfunctions"
+   ]
+  },
+  {
+   "name": "Inverse functions",
+   "topics": [
+    "inversetrigonometricalfunctionsandtheirproperties"
+   ]
+  }
+ ]
+};
+function topicGroupsOf(s, c){
+  const defs = TOPIC_GROUPS[c];
+  if(!defs || !defs.length) return null;
+  const norm = x => String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+  const topics = topicsOf(s, c);
+  const groups = defs.map(d => ({name:d.name, topics:[]}));
+  const other = {name:'Other', topics:[]};
+  topics.forEach(t => {
+    const i = defs.findIndex(d => d.topics.indexOf(norm(t)) >= 0);
+    (i >= 0 ? groups[i].topics : other.topics).push(t);
+  });
+  if(other.topics.length) groups.push(other);
+  return groups.filter(g => g.topics.length);
+}
 function chapterView(){
   const s=nav.subject, c=nav.chapter;
   const w = el('<div></div>');
@@ -8456,14 +10193,33 @@ function chapterView(){
   w.appendChild(el('<div class="eyebrow" style="margin:24px 0 8px">Subtopics</div>'));
   w.appendChild(el('<p class="note-line" style="margin:0 0 10px">Tap the subtopics you want, then practice just those.</p>'));
   const sel = nav.topicSel || [];
-  const tchips = el('<div class="chips"></div>');
-  topicsOf(s,c).forEach(t=>{
+  const subChip = (t)=>{
     const on = sel.indexOf(t)>=0;
     const b = el('<button class="chip '+(on?'on':'')+'" aria-pressed="'+(on?'true':'false')+'">'+esc(t)+'</button>');
     b.onclick = ()=>{ nav.topicSel = on ? sel.filter(x=>x!==t) : sel.concat([t]); render(); };
-    tchips.appendChild(b);
-  });
-  w.appendChild(tchips);
+    return b;
+  };
+  const groups = topicGroupsOf(s,c);
+  if(groups){
+    const wrap = el('<div class="topic-groups"></div>');
+    groups.forEach(g=>{
+      const picked = g.topics.filter(t=>sel.indexOf(t)>=0).length;
+      const all = picked === g.topics.length;
+      const det = el('<details class="topic-group"'+(picked?' open':'')+'><summary><span class="tg-name">'+esc(g.name)+'</span><span class="tg-count">'+picked+' of '+g.topics.length+' selected</span></summary></details>');
+      const row = el('<div class="chips"></div>');
+      const whole = el('<button class="chip '+(all?'on':'')+'" aria-pressed="'+(all?'true':'false')+'">'+(all?'Whole topic selected':'Select whole topic')+'</button>');
+      whole.onclick = ()=>{ nav.topicSel = all ? sel.filter(x=>g.topics.indexOf(x)<0) : sel.concat(g.topics.filter(t=>sel.indexOf(t)<0)); render(); };
+      row.appendChild(whole);
+      g.topics.forEach(t=>row.appendChild(subChip(t)));
+      det.appendChild(row);
+      wrap.appendChild(det);
+    });
+    w.appendChild(wrap);
+  } else {
+    const tchips = el('<div class="chips"></div>');
+    topicsOf(s,c).forEach(t=>tchips.appendChild(subChip(t)));
+    w.appendChild(tchips);
+  }
   const sb = el('<button class="btn block" style="margin-top:12px"'+(sel.length?'':' disabled')+'>'+(sel.length ? 'Practice '+sel.length+' selected subtopic'+(sel.length>1?'s':'') : 'Select subtopics to practice')+'</button>');
   sb.onclick = ()=>go('setup',{cfg:defaultCfg({subject:s, chapter:c, topics:sel.slice()})});
   w.appendChild(sb);
@@ -8496,7 +10252,7 @@ function setupView(){
     card.appendChild(tw);
   }
 
-  card.appendChild(pk('Shift', [['All','All'],['Jan','January'],['Feb','February'],['Mar','March'],['April','April']].map(p=>({v:p[0],l:p[1]})), cfg.shift, 'shift'));
+  card.appendChild(pk('Shift', [['All','All'],['Jan','January'],['Feb','February'],['April','April']].map(p=>({v:p[0],l:p[1]})), cfg.shift, 'shift'));
 
   card.appendChild(pk('Difficulty', ['All','Easy','Medium','Hard'].map(d=>({v:d,l:d})), cfg.diff, 'diff'));
   card.appendChild(pk('Question type', [['All','All'],['MCQs','MCQs only'],['Integer','Integer only']].map(p=>({v:p[0],l:p[1]})), cfg.qtype || 'All', 'qtype'));
@@ -17523,5 +19279,83 @@ body.has-nav .navpanel, .navpanel{ max-height:calc(100dvh - 66px - env(safe-area
 .fx2-sec{ margin-top:4px; }
 .fx2-lines{ width:100%; box-sizing:border-box; }
 </style>
+
+<style id="fixes-final-v1">
+/* Chips keep their natural width, so a label never squeezes into a column of letters */
+.chips .chip{ flex:0 0 auto; max-width:100%; }
+.chips.rxn-chips{ flex-wrap:nowrap; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; padding-bottom:4px; }
+.chips.rxn-chips::-webkit-scrollbar{ display:none; }
+.chips.rxn-chips .chip{ white-space:nowrap; }
+
+/* Formulas: one equation stays on one line; a card or flashcard shrinks the formula, it does not break it */
+html body .fcard-eq, html body .fcard-eq .katex, html body .fcard-eq .katex-display, html body .fcard-eq .katex-html, html body .fcard-eq .katex .base,
+html body .fcards .fcard-eq .katex, html body .fcards .fcard-eq .katex-display, html body .fcards .fcard-eq .katex .base,
+html body .fc-eq, html body .fc-eq .katex, html body .fc-eq .katex-display, html body .fc-eq .katex-html, html body .fc-eq .katex .base,
+html body .fx2-eq, html body .fx2-eq .katex, html body .fx2-eq .katex-html, html body .fx2-eq .katex .base{
+  white-space:nowrap !important; overflow-wrap:normal !important; word-break:normal !important;
+}
+html body .fcard-eq .katex-display, html body .fc-eq .katex-display, html body .fx2-eq .katex-display{ overflow-x:auto; overflow-y:hidden; }
+html body .fcard-eq{ overflow-x:auto !important; }
+
+@media (min-width:760px){ html body .fcards .fcard.fcard-wide{ grid-column:span 2; } }
+/* Subtopic groups */
+.topic-group{ border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); margin:0 0 10px; padding:0 14px; }
+.topic-group > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 0; font:600 15px Inter,sans-serif; color:var(--text); }
+.topic-group > summary::-webkit-details-marker{ display:none; }
+.topic-group > summary::after{ content:"+"; font:500 20px Inter,sans-serif; color:var(--muted); line-height:1; }
+.topic-group[open] > summary::after{ content:"\2212"; }
+.topic-group .chips{ padding:0 0 14px; }
+.tg-count{ font:500 12px Inter,sans-serif; color:var(--muted); margin-left:auto; white-space:nowrap; }
+
+/* Phone bar: the orange edge is sized to the tab row, not to the bottom safe-area padding, so it sits level with the tabs on iPhone */
+@media (max-width:959px){
+  .ptabbar:not(.qbar) .ptab-cradle{ height:calc(100% - env(safe-area-inset-bottom,0px)) !important; }
+}
+</style>
+
+<style id="ex-steps-css">
+.ex-block{ margin-top:14px; padding:14px 16px; border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); }
+.ex-tag{ display:inline-block; font:600 11px Inter,sans-serif; letter-spacing:.04em; text-transform:uppercase; color:var(--accent,#d97757); margin-bottom:8px; }
+.ex-q{ font:500 14.5px Inter,sans-serif; color:var(--text); line-height:1.55; margin:0 0 10px; }
+.ex-steps{ margin:8px 0 0; display:flex; flex-direction:column; gap:6px; }
+.ex-step{ border:1px solid var(--border); border-radius:10px; background:rgba(255,255,255,.02); padding:0 12px; }
+.ex-step > summary{ list-style:none; cursor:pointer; padding:10px 0; font:600 14px Inter,sans-serif; color:var(--text); display:flex; justify-content:space-between; gap:10px; }
+.ex-step > summary::-webkit-details-marker{ display:none; }
+.ex-step > summary::after{ content:"+"; color:var(--muted); font:500 18px Inter,sans-serif; line-height:1; }
+.ex-step[open] > summary::after{ content:"\2212"; }
+.ex-step .ex-d{ padding:0 0 12px; font:400 14px/1.6 Inter,sans-serif; color:var(--text); }
+.ex-ans{ margin-top:12px; font:500 14.5px Inter,sans-serif; color:var(--text); }
+.ex-ans b{ color:var(--accent,#d97757); }
+.ex-expl{ margin:8px 0 0; font:400 14px/1.6 Inter,sans-serif; color:var(--muted); }
+</style>
+<script id="ex-render-js">
+function renderExample(x){
+  const wrap = el('<div class="ex-block"></div>');
+  wrap.appendChild(el('<div class="ex-tag">'+(x.kind==='worked'?'Worked example':'Practice example')+' · '+esc(x.source)+'</div>'));
+  wrap.appendChild(el('<p class="ex-q">'+esc(x.q)+'</p>'));
+  if(x.kind==='worked'){
+    const list = el('<div class="ex-steps"></div>');
+    x.steps.forEach(function(s,i){
+      const d = el('<details class="ex-step"><summary>'+(i+1)+'. '+esc(s.t)+'</summary><div class="ex-d">'+esc(s.d)+'</div></details>');
+      list.appendChild(d);
+    });
+    wrap.appendChild(list);
+    wrap.appendChild(el('<div class="ex-ans"><b>Answer:</b> '+esc(x.a)+'</div>'));
+  } else {
+    wrap.appendChild(el('<p class="ex-expl">'+esc(x.explain)+'</p>'));
+    wrap.appendChild(el('<div class="ex-ans"><b>Answer:</b> '+esc(x.a)+'</div>'));
+  }
+  return wrap;
+}
+</script>
+<script id="ex-data-em">
+(function(){
+  const EXAMPLES = {"Electromagnetic Waves": {"Displacement current": [{"kind": "worked", "source": "HC Verma, Ch. 40, Worked Out Example 1", "q": "A parallel-plate capacitor with plate area A and separation d is charged by a constant current i. Find the displacement current through a plane surface of area A/2 drawn parallel to the plates and symmetric between them.", "steps": [{"t": "Find the electric field between the plates", "d": "Let the charge on the positive plate be Q. Then E = Q/(ε₀A)."}, {"t": "Find the flux through area A/2", "d": "Φ_E = E × (A/2) = (Q/(ε₀A)) × (A/2) = Q/(2ε₀)."}, {"t": "Differentiate to get the displacement current", "d": "i_d = ε₀ dΦ_E/dt = ε₀ × (1/(2ε₀)) × dQ/dt = (1/2) dQ/dt."}, {"t": "Use the charging current", "d": "dQ/dt = i, the current arriving at the plate, so i_d = i/2."}], "a": "i_d = i/2 (half the conduction current)."}, {"kind": "practice", "source": "HC Verma, Ch. 40, Exercise 40.1", "q": "Show that the dimensions of ε₀ dΦ_E/dt are those of an electric current.", "explain": "Gauss's law gives ε₀ Φ_E = Q, so ε₀Φ_E has the dimensions of charge. Dividing by time gives charge per unit time, which is current.", "a": "ε₀ dΦ_E/dt has the dimensions of current [A]."}], "Transverse nature of electromagnetic waves": [{"kind": "worked", "source": "HC Verma, Ch. 40, Worked Out Example 2", "q": "A plane electromagnetic wave travels along x. Its wavelength is 5.0 mm and its electric field is along y with maximum magnitude 30 V/m. Write suitable equations for the electric and magnetic fields as functions of x and t.", "steps": [{"t": "Find the angular frequency", "d": "ω = 2πf = 2πc/λ, so the wave's phase factor is (2π/λ)(ct − x)."}, {"t": "Write the electric field", "d": "E = E₀ sin[(2π/λ)(ct − x)] = (30 V/m) sin[(2π/5.0 mm)(ct − x)], along y."}, {"t": "Find the maximum magnetic field", "d": "B₀ = E₀/c = 30 / (3 × 10⁸) = 1.0 × 10⁻⁷ T."}, {"t": "Write the magnetic field", "d": "B = (10⁻⁷ T) sin[(2π/5.0 mm)(ct − x)], along z, perpendicular to both E and the direction of travel."}], "a": "E = (30 V/m) sin[(2π/5.0 mm)(ct − x)] along y; B = (10⁻⁷ T) sin[(2π/5.0 mm)(ct − x)] along z."}, {"kind": "practice", "source": "HC Verma, Ch. 40, Objective I, Q5", "q": "An electromagnetic wave going through vacuum is described by E = E₀ sin(kx − ωt) and B = B₀ sin(kx − ωt). Which relation holds? (a) E₀k = B₀ω (b) E₀B₀ = ωk (c) E₀ω = B₀k (d) none.", "explain": "The ratio of amplitudes is E₀/B₀ = c. In vacuum, c = ω/k, so E₀/B₀ = ω/k, which rearranges to E₀k = B₀ω.", "a": "(a) E₀k = B₀ω."}], "Electromagnetic spectrum": [{"kind": "worked", "source": "HC Verma, Ch. 40, Exercise 40.7", "q": "The magnetic field of a plane EM wave is B = (200 µT) sin[(4.0 × 10¹⁵ s⁻¹)(t − x/c)]. Find the frequency and wavelength, and say where the wave lies in the electromagnetic spectrum.", "steps": [{"t": "Read off the angular frequency", "d": "ω = 4.0 × 10¹⁵ s⁻¹."}, {"t": "Convert to ordinary frequency", "d": "f = ω/2π = (4.0 × 10¹⁵)/(2π) ≈ 6.4 × 10¹⁴ Hz."}, {"t": "Find the wavelength", "d": "λ = c/f = (3 × 10⁸)/(6.4 × 10¹⁴) ≈ 4.7 × 10⁻⁷ m = 470 nm."}, {"t": "Place it on the spectrum", "d": "470 nm is in the visible range (380–780 nm), in the blue region."}], "a": "f ≈ 6.4 × 10¹⁴ Hz, λ ≈ 470 nm: visible (blue) light."}, {"kind": "practice", "source": "HC Verma, Ch. 40, Objective I, Q4", "q": "Electromagnetic waves are produced by: (a) a static charge (b) a moving charge (c) an accelerated charge (d) chargeless particles.", "explain": "A static charge makes only an electric field and a steadily moving charge makes a steady magnetic field. Changing fields, which make EM waves across the whole spectrum from radio to gamma rays, need an accelerated charge.", "a": "(c) an accelerated charge."}], "Applications of electromagnetic waves": [{"kind": "worked", "source": "HC Verma, Ch. 40, Worked Out Example 4", "q": "A laser beam operating at 4 mW has energy stored in a 60 cm length of the beam. Find that energy.", "steps": [{"t": "Find the time the light takes to cross 60 cm", "d": "t = d/c = 0.60 m / (3 × 10⁸ m/s) = 2 × 10⁻⁹ s."}, {"t": "Use power and time", "d": "Energy passing a cross-section in that time is U = P × t = (4 × 10⁻³ W)(2 × 10⁻⁹ s)."}, {"t": "Compute", "d": "U = 8 × 10⁻¹² J."}], "a": "U = 8 × 10⁻¹² J."}, {"kind": "practice", "source": "HC Verma, Ch. 40, Exercise 40.9", "q": "Sunlight reaches Earth with an intensity of 1380 W/m². Assume it is a plane, monochromatic wave. Find the amplitudes of the electric and magnetic fields.", "explain": "Intensity is I = ½ε₀E₀²c, so E₀ = √(2I/(ε₀c)). Then B₀ = E₀/c.", "a": "E₀ ≈ 1.0 × 10³ V/m and B₀ ≈ 3.4 µT."}]}};
+  Object.keys(EXAMPLES).forEach(function(ch){
+    const cs = (NOTES[ch] && NOTES[ch].concepts) || [];
+    cs.forEach(function(k){ const list = EXAMPLES[ch][k.title]; if(list) k.examples = list; });
+  });
+})();
+</script>
 </body>
 </html>
